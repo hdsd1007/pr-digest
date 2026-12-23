@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="mocha">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pr-digest: vllm</title>
+<style>
+[data-theme=mocha] { --bg:#1e1e2e; --mantle:#181825; --crust:#11111b; --surface:#313244; --overlay:#6c7086; --sub:#a6adc8; --text:#cdd6f4;
+  --blue:#89b4fa; --mauve:#cba6f7; --green:#a6e3a1; --peach:#fab387; --red:#f38ba8; --yellow:#f9e2af; --teal:#94e2d5; }
+[data-theme=latte] { --bg:#eff1f5; --mantle:#e6e9ef; --crust:#dce0e8; --surface:#ccd0da; --overlay:#9ca0b0; --sub:#6c6f85; --text:#4c4f69;
+  --blue:#1e66f5; --mauve:#8839ef; --green:#40a02b; --peach:#fe640b; --red:#d20f39; --yellow:#df8e1d; --teal:#179299; }
+[data-theme=crt] { --bg:#0a120b; --mantle:#060b07; --crust:#000; --surface:#163a20; --overlay:#3f8a52; --sub:#6fd08a; --text:#9dffad;
+  --blue:#9dffad; --mauve:#c6ffa8; --green:#9dffad; --peach:#e3ff9d; --red:#ff9d9d; --yellow:#efff9d; --teal:#9dffe0; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--crust); color: var(--text);
+  font: 14px/1.6 "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, "SF Mono", Menlo, monospace; }
+button { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+a { color: var(--blue); }
+.term { position: relative; max-width: 980px; height: calc(100dvh - 32px); margin: 16px auto; background: var(--bg);
+  border: 1px solid var(--surface); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.titlebar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--mantle); color: var(--sub); font-size: 12px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.titlebar .title { flex: 1; text-align: center; }
+.tabs { display: flex; align-items: center; gap: 2px; background: var(--mantle); border-top: 1px solid var(--surface);
+  border-bottom: 1px solid var(--surface); padding: 0 8px; font-size: 13px; }
+.tabs .tab { color: var(--sub); padding: 3px 10px; }
+.tabs .tab.on { background: var(--blue); color: var(--crust); font-weight: 700; }
+.tabs .right { margin-left: auto; color: var(--sub); padding: 3px 6px; }
+.tabs .right button { color: var(--mauve); }
+#screen { flex: 1; overflow-y: auto; padding: 12px 18px 24px; }
+.cmd { margin: 4px 0 6px; color: var(--text); }
+.cmd::before { content: "$ "; color: var(--green); }
+.dim { color: var(--overlay); }
+.sub { color: var(--sub); }
+.hi { color: var(--text); font-weight: 700; }
+.btn { color: var(--blue); }
+.btn:hover, .node:hover { text-decoration: underline; }
+.word { color: var(--yellow); border-bottom: 1px dotted var(--yellow); cursor: help; }
+details.lane { margin: 12px 0 2px; }
+summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "\25B8"; }
+details[open] > summary::before { content: "\25BE"; }
+.rule { flex: 1; border-bottom: 1px dashed currentColor; opacity: .35; transform: translateY(-3px); }
+.card { border-left: 2px solid var(--surface); margin: 10px 0 16px 4px; padding: 2px 0 4px 12px; }
+.card.sel { border-left-color: var(--lane); background: color-mix(in srgb, var(--lane) 8%, transparent); }
+.card.flash { animation: flash 1.2s; }
+@keyframes flash { 0%, 60% { background: color-mix(in srgb, var(--lane) 30%, transparent); } }
+.card.done .title, .card.done dd { opacity: .55; }
+.head { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.idx { color: var(--lane); }
+.title { font-weight: 700; }
+.tag { color: var(--yellow); font-size: 12px; }
+.tag.ok { color: var(--green); }
+.tag.warn { color: var(--red); }
+.lanetag { font-size: 12px; }
+dl { display: grid; grid-template-columns: 8ch 1fr; gap: 0 8px; margin: 4px 0; }
+dt { color: var(--sub); }
+dd { margin: 0; }
+code { font-family: inherit; color: var(--teal); margin-right: 14px; word-break: break-all; }
+.add { color: var(--green); }
+.del { color: var(--red); }
+.foot { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; margin-top: 2px; }
+.foot .right { margin-left: auto; }
+.oline { display: grid; grid-template-columns: 24ch 1fr; gap: 0 8px; padding-left: 16px; }
+.otag { color: var(--mauve); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree { margin: 10px 0; }
+.trow { display: grid; grid-template-columns: minmax(0, 44ch) 9ch auto; align-items: baseline; white-space: pre; }
+.node { padding: 0 3px; border-radius: 3px; }
+.node.sel { background: var(--surface); }
+.spark { color: var(--teal); }
+.new { color: var(--green); }
+.explain { margin-top: 14px; border-top: 1px dashed var(--surface); padding-top: 8px; }
+.brow { display: grid; grid-template-columns: 24ch 5ch 1fr; gap: 0 8px; white-space: pre; overflow: hidden; }
+h2.md { font-size: inherit; color: var(--mauve); margin: 18px 0 4px; }
+h2.md::before { content: "## "; color: var(--overlay); }
+.lanehead { font-weight: 700; margin-top: 6px; }
+.ind { padding-left: 2ch; }
+.st-open { color: var(--yellow); }
+.st-ok { color: var(--green); }
+.status { display: flex; background: var(--mantle); border-top: 1px solid var(--surface); font-size: 12px; }
+.status > span { padding: 2px 10px; border-right: 1px solid var(--surface); color: var(--sub); white-space: nowrap; }
+.status .mode { background: var(--blue); color: var(--crust); font-weight: 700; }
+.status .mode.typing { background: var(--green); }
+.status .right { margin-left: auto; border-right: 0; border-left: 1px solid var(--surface); }
+#echo { min-height: 1.6em; padding: 2px 18px; color: var(--sub); font-size: 13px; white-space: pre-wrap; }
+#echo.err { color: var(--red); }
+#prompt { display: flex; gap: 8px; padding: 4px 18px 10px; }
+.user { color: var(--green); font-weight: 700; }
+.host { color: var(--blue); font-weight: 700; }
+#cmd { flex: 1; min-width: 0; font: inherit; font-size: 15px; background: none; border: 0; outline: none; color: var(--text); caret-color: var(--green); }
+#cmd::placeholder { color: var(--overlay); }
+#overlay { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--crust) 70%, transparent); }
+#overlay[hidden] { display: none; }
+.manpage { background: var(--mantle); border: 1px solid var(--surface); border-radius: 8px; padding: 14px 20px; width: min(660px, 100%); max-height: 100%; overflow: auto; }
+.manhead { display: flex; justify-content: space-between; color: var(--sub); font-weight: 700; }
+.manpage h3 { font-size: inherit; margin: 12px 0 2px; }
+.manpage .ind { padding-left: 6ch; white-space: pre-wrap; }
+.mfoot { margin-top: 14px; color: var(--overlay); text-align: right; font-size: 12px; }
+.boot { position: absolute; inset: 0; z-index: 15; background: var(--bg); padding: 16px 18px; white-space: pre-wrap; cursor: pointer; }
+.boot .ok { color: var(--green); }
+.boot .cmd { margin: 0 0 4px; }
+#toast { position: absolute; right: 16px; bottom: 96px; z-index: 30; max-width: 80%; background: var(--mantle); color: var(--text);
+  border: 1px solid var(--green); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+#toast b { color: var(--green); }
+[data-theme=crt] .term { text-shadow: 0 0 3px rgba(157,255,173,.55); }
+[data-theme=crt] .term::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 40;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  .term { margin: 0; height: 100dvh; border: 0; border-radius: 0; }
+  .lights, .status .right, #mh-r { display: none; }
+  #screen { padding: 10px 12px 20px; }
+  dl { grid-template-columns: 7ch 1fr; }
+  .oline { grid-template-columns: 1fr; padding-left: 8px; }
+  .trow { grid-template-columns: minmax(0, 1fr) 8ch; }
+  .trow .new { display: none; }
+  .brow { grid-template-columns: 15ch 4ch 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="term">
+  <div class="titlebar">
+    <span class="lights"><i style="background:#f38ba8"></i><i style="background:#f9e2af"></i><i style="background:#a6e3a1"></i></span>
+    <span class="title" id="titletext">pr-digest</span>
+  </div>
+  <nav class="tabs">
+    <button class="tab" data-view="today">1:today</button>
+    <button class="tab" data-view="map">2:map</button>
+    <button class="tab" data-view="week">3:week</button>
+    <span class="right"><span id="gen"></span><button id="theme-btn" type="button">theme</button></span>
+  </nav>
+  <main id="screen">
+    <section id="s-today"></section>
+    <section id="s-map" hidden></section>
+    <section id="s-week" hidden></section>
+  </main>
+  <div class="status">
+    <span class="mode" id="mode">NORMAL</span>
+    <span id="st-view"></span>
+    <span id="st-read"></span>
+    <span id="st-streak"></span>
+    <span class="right">? help · : command · esc back</span>
+  </div>
+  <div id="echo"></div>
+  <form id="prompt" autocomplete="off">
+    <label for="cmd"><span class="user">you</span><span class="dim">@</span><span class="host">vllm</span><span class="dim">:~$</span></label>
+    <input id="cmd" spellcheck="false" placeholder="type help, or press ? for keys">
+  </form>
+  <div id="overlay" hidden>
+    <div class="manpage">
+      <div class="manhead"><span id="mh-l"></span><span id="mh-c"></span><span id="mh-r"></span></div>
+      <div id="manbody"></div>
+      <div class="mfoot">q or esc to close</div>
+    </div>
+  </div>
+  <div id="toast" hidden></div>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const SEALED = JSON.parse(document.getElementById("data").textContent);
+let DATA, GLOSSARY, AREAS, TERM_RE;  // filled by init() after the password opens the data
+let locked = true;
+const SPARK = "\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588";
+const THEMES = ["mocha", "latte", "crt"];
+const LANE_COLOR = { kv: "var(--blue)", kern: "var(--mauve)", spec: "var(--green)", dist: "var(--peach)" };
+const ACH = {
+  man:      "first man page: you looked up a word",
+  zero:     "inbox zero: you read all picks of a day",
+  pick:     "first pick: you put a good first issue on your list",
+  explorer: "explorer: you opened every part of the map",
+  sudo:     "nice try: this digest is read only",
+};
+
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem("prd." + k)); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("prd." + k, JSON.stringify(v)); } catch (e) { /* private mode: no memory */ } },
+};
+const state = { view: "today", dayIdx: 0, weekIdx: 0, sel: 0, area: "sched", filter: "", history: [], hpos: 0, streak: 1 };
+
+// All text goes in through textContent, and links must point to GitHub: PR text is written by strangers.
+const $ = (s) => document.querySelector(s);
+const laneColor = (lane) => LANE_COLOR[lane] || "var(--sub)";
+const laneName = (lane) => DATA.lanes[lane] || "other";
+const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://github.com/")) ? u : "#";
+const day = () => DATA.days[state.dayIdx] || { day: "-", total: 0, picks: [], more: [], other: [] };
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function btn(text, fn, cls) {
+  const b = el("button", cls || "btn", text);
+  b.type = "button";
+  b.addEventListener("click", (ev) => { ev.stopPropagation(); fn(); });
+  return b;
+}
+function link(text, url) {
+  const a = el("a", null, text);
+  a.href = safeUrl(url);
+  a.target = "_blank";
+  a.rel = "noopener";
+  return a;
+}
+function rich(text) {
+  // Glossary words become yellow buttons that open their man page.
+  const frag = document.createDocumentFragment();
+  String(text || "").split(TERM_RE).forEach((part, i) => {
+    if (i % 2 === 0) { if (part) frag.append(part); return; }
+    frag.append(btn(part, () => man(part.toLowerCase()), "word"));
+  });
+  return frag;
+}
+function row(dl, key, value) {
+  const dd = el("dd");
+  dd.append(value);
+  dl.append(el("dt", null, key), dd);
+}
+const cmdLine = (text) => el("div", "cmd", text);
+function echo(msg, err) {
+  const e = $("#echo");
+  e.textContent = msg;
+  e.classList.toggle("err", !!err);
+}
+function toast(kind, msg) {
+  const t = $("#toast");
+  t.replaceChildren(el("b", null, "[" + kind + "] "), msg);
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+function unlock(id) {
+  const got = store.get("ach", []);
+  if (got.includes(id)) return;
+  store.set("ach", got.concat(id));
+  toast("achievement unlocked", ACH[id]);
+}
+
+// ---------- today ----------
+const readSet = () => store.get("read", []);
+const textOf = (p) => [p.title, p.orig_title, p.what, p.why, p.effect, (p.read_next || []).join(" ")].join(" ").toLowerCase();
+const match = (p) => !state.filter || textOf(p).includes(state.filter);
+
+function diffStat(p) {
+  const f = document.createDocumentFragment();
+  const total = Math.max(1, p.add + p.del);
+  const width = Math.min(20, Math.max(4, Math.round(Math.log2(total) * 2)));
+  const plus = Math.round(width * p.add / total);
+  const size = total < 150 ? "small" : total < 500 ? "medium" : "large";
+  f.append(p.files + (p.files === 1 ? " file  " : " files  "), el("span", "add", "+" + p.add), " ", el("span", "del", "-" + p.del), "  ",
+           el("span", "add", "+".repeat(plus)), el("span", "del", "-".repeat(width - plus)), el("span", "dim", "  " + size));
+  return f;
+}
+
+function card(p, i) {
+  const done = readSet().includes(p.number);
+  const a = el("article", "card" + (done ? " done" : "") + (i === state.sel ? " sel" : ""));
+  a.id = "card-" + i;
+  a.style.setProperty("--lane", laneColor(p.lane));
+  a.addEventListener("click", () => select(i));
+  const head = el("div", "head");
+  const lt = el("span", "lanetag", laneName(p.lane));
+  lt.style.color = laneColor(p.lane);
+  head.append(el("span", "idx", "[" + (i + 1) + "]"), el("span", "title", p.title), lt);
+  if (p.good_first_read) head.append(el("span", "tag", "\u2605 good first read"));
+  if (p.checked === false) head.append(el("span", "tag warn", "not checked"));
+  if (done) head.append(el("span", "tag ok", "\u2713 read"));
+  a.append(head);
+  const dl = el("dl");
+  if (p.pending) {
+    row(dl, "status", el("span", "dim", "summary not written yet. the next daily run writes it."));
+  } else {
+    row(dl, "pr", el("span", "dim", p.orig_title));
+    row(dl, "what", rich(p.what));
+    row(dl, "why", rich(p.why));
+    row(dl, "effect", rich(p.effect));
+    row(dl, "paper", rich(p.paper));
+  }
+  row(dl, "diff", diffStat(p));
+  if (p.read_next && p.read_next.length) {
+    const files = document.createDocumentFragment();
+    p.read_next.forEach((f) => files.append(el("code", null, f)));
+    row(dl, "read", files);
+  }
+  a.append(dl);
+  const foot = el("div", "foot");
+  foot.append(btn(done ? "[x] mark unread" : "[x] mark read", () => toggleRead(i)),
+              btn("[o] open on github", () => openCard(i)),
+              el("span", "dim right", p.pending ? "" : "model summary \u00b7 " + p.model));
+  a.append(foot);
+  return a;
+}
+
+function renderToday() {
+  const s = $("#s-today");
+  const d = day();
+  const otherN = d.other.reduce((n, g) => n + g.n, 0);
+  s.replaceChildren(cmdLine("digest today --day " + d.day));
+  const l1 = el("div");
+  l1.append(el("span", "hi", d.picks.length + " picks"),
+            el("span", "dim", "  \u00b7  " + d.more.length + " more in your lanes  \u00b7  " + otherN + " other  \u00b7  "),
+            btn("\u2039 older", () => setDay(state.dayIdx + 1)), " ",
+            el("span", "hi", "[" + d.day.slice(5) + "]"), " ",
+            btn("newer \u203A", () => setDay(state.dayIdx - 1)));
+  const words = Object.keys(GLOSSARY);
+  const wotd = words[new Date().getDate() % words.length];
+  const l2 = el("div", "sub");
+  l2.append("word of the day: ", btn(wotd, () => man(wotd), "word"), el("span", "dim", "   (yellow words open their meaning)"));
+  s.append(l1, l2);
+  if (state.filter) {
+    s.append(el("div", "sub", "grep \"" + state.filter + "\": " + d.picks.filter(match).length + " picks match. type grep with no word to clear."));
+  }
+  if (!d.picks.length) {
+    s.append(el("div", "dim", "\nno picks for this day. a day gets its 5 picks after it ends (UTC). try \u2039 older."));
+  }
+  d.picks.forEach((p, i) => { if (match(p)) s.append(card(p, i)); });
+
+  const more = d.more.filter((m) => !state.filter || m.title.toLowerCase().includes(state.filter));
+  const md = el("details", "lane");
+  const ms = el("summary");
+  ms.style.color = "var(--sub)";
+  ms.append(el("span", null, more.length + " more in your lanes"), el("span", "rule"));
+  md.append(ms);
+  more.forEach((m) => {
+    const r = el("div", "oline");
+    const t = el("span", "otag", laneName(m.lane));
+    t.style.color = laneColor(m.lane);
+    r.append(t, link(m.title, m.url));
+    md.append(r);
+  });
+  s.append(md);
+
+  const od = el("details", "lane");
+  const os = el("summary");
+  os.style.color = "var(--sub)";
+  os.append(el("span", null, otherN + " other changes, outside your lanes"), el("span", "rule"));
+  od.append(os);
+  d.other.forEach((g) => {
+    g.lines.forEach((line, n) => {
+      const r = el("div", "oline");
+      r.append(el("span", "otag", n ? "" : g.area + " (" + g.n + ")"), link(line.title, line.url));
+      od.append(r);
+    });
+    if (g.n > g.lines.length) {
+      const r = el("div", "oline");
+      r.append(el("span"), el("span", "dim", "... and " + (g.n - g.lines.length) + " more"));
+      od.append(r);
+    }
+  });
+  s.append(od);
+  updateStatus();
+}
+
+function setDay(idx) {
+  if (idx < 0 || idx >= DATA.days.length) { echo(idx < 0 ? "this is the newest day." : "no older days saved."); return; }
+  state.dayIdx = idx;
+  state.sel = 0;
+  renderToday();
+  renderMap();
+  go("today");
+  $("#screen").scrollTop = 0;
+  echo("day: " + day().day);
+}
+function select(i) {
+  state.sel = i;
+  document.querySelectorAll(".card").forEach((c) => c.classList.toggle("sel", c.id === "card-" + i));
+}
+function showCard(i, flash) {
+  go("today");
+  const c = $("#card-" + i);
+  if (!c) return;
+  select(i);
+  c.scrollIntoView({ block: flash ? "start" : "nearest", behavior: "smooth" });
+  if (flash) { c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+}
+function toggleRead(i) {
+  const p = day().picks[i];
+  if (!p) { echo("read: no pick " + (i + 1) + " on this day", true); return; }
+  const r = readSet();
+  const now = r.includes(p.number) ? r.filter((x) => x !== p.number) : r.concat(p.number);
+  store.set("read", now.slice(-500));
+  const old = $("#card-" + i);
+  if (old) old.replaceWith(card(p, i));
+  updateStatus();
+  echo((now.includes(p.number) ? "marked [" : "unmarked [") + (i + 1) + "]");
+  if (day().picks.every((q) => now.includes(q.number))) unlock("zero");
+}
+function openCard(i) {
+  const p = day().picks[i];
+  if (!p) { echo("open: no pick " + (i + 1) + " on this day", true); return; }
+  window.open(safeUrl(p.url), "_blank", "noopener");
+  echo("opened [" + (i + 1) + "] on github.");
+}
+
+// ---------- map ----------
+function renderMap() {
+  const s = $("#s-map");
+  const d = day();
+  s.replaceChildren(cmdLine("digest map"),
+    el("div", "sub", "a request moves down this tree. click a part. the bars show changes per day, last 7 days."));
+  const tree = el("div", "tree");
+  DATA.tree.forEach(([prefix, id, extra]) => {
+    const r = el("div", "trow");
+    const left = el("span");
+    left.append(el("span", "dim", prefix));
+    if (!id || !AREAS[id]) { left.append(el("span", "dim", extra || "")); r.append(left); tree.append(r); return; }
+    const a = AREAS[id];
+    const b = btn(a.name + (extra || ""), () => explain(id), "node");
+    b.dataset.area = id;
+    b.style.color = laneColor(a.lane);
+    left.append(b);
+    const n = d.picks.concat(d.more).filter((p) => p.area === id).length;
+    r.append(left, el("span", "spark", a.spark.map((v) => SPARK[Math.min(7, v)]).join("")), el("span", "new", n ? "\u25CF " + n + " that day" : ""));
+    tree.append(r);
+  });
+  s.append(tree, el("div", "explain"));
+  explain(state.area, true);
+}
+
+function explain(id, quiet) {
+  if (!AREAS[id]) return;
+  state.area = id;
+  document.querySelectorAll(".node").forEach((b) => b.classList.toggle("sel", b.dataset.area === id));
+  const a = AREAS[id];
+  const box = $("#s-map .explain");
+  box.replaceChildren(cmdLine("digest explain " + a.name.toLowerCase()));
+  const dl = el("dl");
+  const name = el("span");
+  const ln = el("span", null, laneName(a.lane));
+  ln.style.color = laneColor(a.lane);
+  name.append(el("span", "hi", a.name), el("span", "dim", "  lane: "), ln);
+  row(dl, "name", name);
+  row(dl, "what", rich(a.text));
+  row(dl, "paper", rich(a.paper));
+  const files = document.createDocumentFragment();
+  a.files.forEach((f) => files.append(el("code", null, f)));
+  row(dl, "files", files);
+  const recent = el("div");
+  DATA.days.forEach((d, di) => {
+    d.picks.forEach((p, i) => {
+      if (p.area !== id || recent.children.length >= 6) return;
+      const line = el("div");
+      line.append(el("span", "dim", d.day.slice(5) + " "), btn(p.title, () => { setDay(di); showCard(i, true); }));
+      recent.append(line);
+    });
+  });
+  if (!recent.children.length) recent.append(el("span", "dim", "no picks here in the saved days"));
+  row(dl, "picks", recent);
+  box.append(dl);
+  if (quiet) return;
+  const seen = store.get("seen", []).concat(id);
+  store.set("seen", [...new Set(seen)]);
+  const laneAreas = DATA.tree.map((t) => t[1]).filter((k) => k && AREAS[k]);
+  if (laneAreas.every((k) => seen.includes(k))) unlock("explorer");
+}
+
+// ---------- week ----------
+function bar(label, n, total, color) {
+  const r = el("div", "brow");
+  const width = Math.max(n ? 1 : 0, Math.round(28 * n / Math.max(1, total)));
+  const fill = el("span", null, "\u2588".repeat(width));
+  fill.style.color = color;
+  const lab = el("span", null, label);
+  lab.style.color = color;
+  const b = el("span");
+  b.append(fill, el("span", "dim", "\u2591".repeat(28 - width)));
+  r.append(lab, el("span", "hi", String(n).padStart(4)), b);
+  return r;
+}
+
+function renderWeek() {
+  const s = $("#s-week");
+  const w = DATA.weeks[state.weekIdx];
+  s.replaceChildren(cmdLine("digest week"));
+  if (!w) { s.append(el("div", "dim", "no week page yet. it is written by the first daily run after a week ends (monday, UTC).")); return; }
+  const nav = el("div");
+  nav.append(el("span", "hi", "week " + w.id + " \u00b7 " + w.from + " to " + w.to), "  ",
+             btn("\u2039 older", () => setWeek(state.weekIdx + 1)), " ", btn("newer \u203A", () => setWeek(state.weekIdx - 1)));
+  s.append(nav, el("div", "dim", "the last finished week, monday to sunday. written from all PRs in your lanes, not only the picks."));
+  const inLanes = Object.values(w.lanes).reduce((a, b) => a + b, 0);
+  const bars = el("div", "tree");
+  bars.append(bar("changes added", w.total, w.total, "var(--text)"), bar("in your lanes", inLanes, w.total, "var(--teal)"));
+  Object.entries(w.lanes).forEach(([id, n]) => bars.append(bar("  " + laneName(id), n, w.total, laneColor(id))));
+  s.append(bars);
+
+  s.append(el("h2", "md", "main themes of the week, per lane"));
+  Object.entries(w.themes).forEach(([id, lines]) => {
+    const h = el("div", "lanehead", laneName(id));
+    h.style.color = laneColor(id);
+    s.append(h);
+    if (!lines.length) s.append(el("div", "ind dim", "- no summary"));
+    lines.forEach((line) => { const d = el("div", "ind"); d.append("- ", rich(line)); s.append(d); });
+  });
+
+  s.append(el("h2", "md", "new design ideas (rfc)"));
+  if (!w.rfcs.length) s.append(el("div", "dim", "no new RFC issues this week."));
+  w.rfcs.forEach((r) => {
+    const head = el("div");
+    head.append(el("span", r.state === "open" ? "st-open" : "st-ok", "[" + r.state + "]"), " ", el("span", "hi", r.title));
+    const body = el("div", "ind sub");
+    body.append(rich(r.text || "no summary"));
+    const foot = el("div", "ind");
+    foot.append(link("read the discussion \u2197", r.url));
+    s.append(head, body, foot, el("div", null, "\u00a0"));
+  });
+
+  s.append(el("h2", "md", "start here: good first issues"),
+           el("div", "dim", "click [ ] to put one on your list. your list stays in this browser."));
+  const picks = store.get("picks", []);
+  w.gfi.forEach((g) => {
+    const line = el("div");
+    const on = picks.includes(g.number);
+    const tag = el("span", null, laneName(g.lane));
+    tag.style.color = laneColor(g.lane);
+    line.append(btn(on ? "[*]" : "[ ]", () => togglePick(g.number), on ? "btn st-ok" : "btn"), " ",
+                el("span", on ? "hi" : null, g.title), "  ", tag, "  ", link("open \u2197", g.url));
+    s.append(line);
+  });
+}
+function setWeek(idx) {
+  if (idx < 0 || idx >= DATA.weeks.length) { echo(idx < 0 ? "this is the newest week." : "no older weeks saved."); return; }
+  state.weekIdx = idx;
+  renderWeek();
+  echo("week: " + DATA.weeks[idx].id);
+}
+function togglePick(num) {
+  const p = store.get("picks", []);
+  const now = p.includes(num) ? p.filter((x) => x !== num) : p.concat(num);
+  store.set("picks", now);
+  renderWeek();
+  if (now.includes(num)) { echo("on your list: issue #" + num); unlock("pick"); }
+}
+
+// ---------- overlays ----------
+function showMan(name, center, sections) {
+  $("#mh-l").textContent = name;
+  $("#mh-c").textContent = center;
+  $("#mh-r").textContent = name;
+  const body = $("#manbody");
+  body.replaceChildren();
+  sections.forEach(([h, lines]) => {
+    body.append(el("h3", null, h));
+    lines.forEach((line) => { const d = el("div", "ind"); d.append(line); body.append(d); });
+  });
+  $("#overlay").hidden = false;
+}
+const closeOverlay = () => { $("#overlay").hidden = true; };
+
+function man(term) {
+  const g = GLOSSARY[term];
+  if (!g) { echo("man: no entry for \"" + term + "\".", true); return; }
+  const cut = g.text.indexOf(". ");
+  const first = cut > 0 ? g.text.slice(0, cut + 1) : g.text;
+  const rest = cut > 0 ? g.text.slice(cut + 2) : "";
+  const seeAlso = el("span");
+  (g.see || []).forEach((w, n) => { if (n) seeAlso.append(", "); seeAlso.append(btn(w + "(7)", () => man(w))); });
+  const sections = [["NAME", [term + " - " + first]]];
+  if (rest) sections.push(["DESCRIPTION", [rest]]);
+  if ((g.see || []).length) sections.push(["SEE ALSO", [seeAlso]]);
+  showMan(term.toUpperCase().replace(/ /g, "-") + "(7)", "vLLM glossary", sections);
+  unlock("man");
+}
+
+function help() {
+  showMan("PR-DIGEST(1)", "user commands", [
+    ["NAME", ["pr-digest - 5 vLLM changes a day, explained in simple words"]],
+    ["KEYS", ["1 2 3        today, map, week",
+              "j k          next or previous pick (or part on the map)",
+              "h l          older or newer day (on the week tab: week)",
+              "x            mark the pick read",
+              "o            open the pick on github",
+              ": or /       type a command (/ starts a search)",
+              "t            change the colors",
+              "?            this page",
+              "esc          close, or leave the command line"]],
+    ["COMMANDS", ["today  map  week        show a view",
+                  "day older|newer|<date>  change the day (date: 2026-12-22)",
+                  "man <word>              meaning of a word   (try: man kv cache)",
+                  "grep <word>             show only picks with the word",
+                  "read <n>   open <n>     act on pick n",
+                  "explain <part>          one part of the map (try: explain scheduler)",
+                  "fortune                 a random word to learn",
+                  "theme mocha|latte|crt   colors",
+                  "achievements            what you unlocked",
+                  "lock                    forget the password on this device",
+                  "tab                     complete a command, up/down: history"]],
+  ]);
+}
+
+function achievements() {
+  const got = store.get("ach", []);
+  const lines = Object.entries(ACH).map(([id, t]) => got.includes(id) ? "[x] " + t : "[ ] ???");
+  showMan("ACHIEVEMENTS(1)", got.length + " of " + lines.length, [["UNLOCKED", lines]]);
+}
+
+// ---------- shell ----------
+const COMMANDS = ["help", "today", "map", "week", "day", "man", "grep", "read", "open", "explain", "fortune", "theme", "achievements", "clear", "lock", "exit"];
+
+function findArea(q) {
+  const ids = Object.keys(AREAS);
+  return ids.find((k) => AREAS[k].name.toLowerCase().startsWith(q)) || ids.find((k) => AREAS[k].name.toLowerCase().includes(q));
+}
+
+function run(line) {
+  const parts = line.trim().split(/\s+/);
+  const cmd = (parts.shift() || "").toLowerCase();
+  const arg = parts.join(" ").toLowerCase();
+  const n = parseInt(arg, 10) - 1;
+  if (!cmd) return;
+  if (["today", "map", "week"].includes(cmd)) { go(cmd); echo(""); return; }
+  if (["1", "2", "3"].includes(cmd)) { go(["today", "map", "week"][+cmd - 1]); return; }
+  switch (cmd) {
+    case "help": case "?": help(); break;
+    case "day": {
+      if (arg === "older") setDay(state.dayIdx + 1);
+      else if (arg === "newer") setDay(state.dayIdx - 1);
+      else {
+        const idx = DATA.days.findIndex((d) => d.day === arg);
+        idx >= 0 ? setDay(idx) : echo("day: use older, newer or a saved date like " + day().day, true);
+      }
+      break;
+    }
+    case "man": arg ? man(arg) : echo("usage: man <word>   (try: man kv cache)"); break;
+    case "grep":
+      state.filter = arg;
+      renderToday();
+      go("today");
+      echo(arg ? "grep: " + day().picks.filter(match).length + " picks match \"" + arg + "\"" : "grep: filter cleared");
+      break;
+    case "read": toggleRead(n); break;
+    case "open": openCard(n); break;
+    case "explain": {
+      const id = findArea(arg);
+      if (!arg || !id) { echo("explain: no part named \"" + arg + "\". try: explain scheduler", true); break; }
+      go("map");
+      explain(id);
+      echo("");
+      break;
+    }
+    case "fortune": { const w = Object.keys(GLOSSARY); man(w[Math.floor(Math.random() * w.length)]); break; }
+    case "theme": THEMES.includes(arg) ? setTheme(arg) : cycleTheme(); break;
+    case "achievements": achievements(); break;
+    case "lock": store.set("key", null); location.reload(); break;
+    case "clear": state.filter = ""; renderToday(); echo(""); break;
+    case "sudo": echo("sudo: permission denied. this digest is read only.", true); unlock("sudo"); break;
+    case "exit": case "quit": echo("there is no exit. only more pull requests."); break;
+    default: echo(cmd + ": command not found. type help", true);
+  }
+}
+
+function complete(v) {
+  const m = v.match(/^(man|explain|theme|day)\s+(.*)$/i);
+  const pool = !m ? COMMANDS
+    : m[1] === "man" ? Object.keys(GLOSSARY)
+    : m[1] === "explain" ? Object.values(AREAS).map((a) => a.name.toLowerCase())
+    : m[1] === "day" ? ["older", "newer"].concat(DATA.days.map((d) => d.day))
+    : THEMES;
+  const typed = (m ? m[2] : v).toLowerCase();
+  const hits = pool.filter((p) => p.startsWith(typed));
+  if (hits.length === 1) return (m ? m[1] + " " : "") + hits[0] + (m ? "" : " ");
+  if (hits.length > 1) echo(hits.slice(0, 12).join("   "));
+  return v;
+}
+
+function setTheme(name) {
+  document.documentElement.dataset.theme = name;
+  store.set("theme", name);
+  $("#theme-btn").textContent = "theme: " + name;
+}
+function cycleTheme() {
+  const cur = store.get("theme", "mocha");
+  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+  setTheme(next);
+  echo("theme: " + next + (next === "crt" ? "   (1983 called)" : ""));
+}
+
+function go(view) {
+  if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
+  route();
+}
+function route() {
+  const want = location.hash.slice(1);
+  state.view = ["today", "map", "week"].includes(want) ? want : "today";
+  document.querySelectorAll("#screen > section").forEach((s) => { s.hidden = s.id !== "s-" + state.view; });
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
+  updateStatus();
+}
+function updateStatus() {
+  const picks = day().picks;
+  const r = picks.filter((p) => readSet().includes(p.number)).length;
+  $("#st-view").textContent = state.view + " \u00b7 " + day().day;
+  $("#st-read").textContent = "read " + "\u25A0".repeat(r) + "\u25A1".repeat(picks.length - r) + " " + r + "/" + picks.length;
+  $("#st-streak").textContent = "streak " + state.streak + "d";
+}
+function countStreak() {
+  const key = (d) => d.toISOString().slice(0, 10);
+  const days = store.get("days", []);
+  const today = key(new Date());
+  if (!days.includes(today)) { days.push(today); store.set("days", days.slice(-60)); }
+  let n = 0;
+  const d = new Date();
+  while (days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function move(step) {
+  if (state.view === "today") {
+    const ids = day().picks.map((p, i) => i).filter((i) => match(day().picks[i]));
+    if (!ids.length) return;
+    const pos = ids.indexOf(state.sel);
+    showCard(ids[Math.max(0, Math.min(ids.length - 1, pos + step))], false);
+  } else if (state.view === "map") {
+    const ids = DATA.tree.map((t) => t[1]).filter((k) => k && AREAS[k]);
+    explain(ids[(ids.indexOf(state.area) + step + ids.length) % ids.length]);
+  }
+}
+
+function boot() {
+  if (sessionStorage.getItem("prd.booted")) return;
+  sessionStorage.setItem("prd.booted", "1");
+  const d = day();
+  const written = d.picks.filter((p) => !p.pending).length;
+  const dots = (label) => (label + " ").padEnd(38, ".") + " ";
+  const lines = [
+    ["cmd", "pr-digest sync --repo " + DATA.repo],
+    ["", dots("  changes on " + d.day) + d.total],
+    ["", dots("  sorting into your lanes") + d.picks.length + " picks, " + d.more.length + " more"],
+    ["ok", dots("  summaries written") + written + "/" + d.picks.length],
+    ["", dots("  loading glossary") + Object.keys(GLOSSARY).length + " words"],
+    ["ok", "ready. press ? for keys, or type help at the prompt."],
+  ];
+  const box = el("div", "boot");
+  $(".term").append(box);
+  let i = 0;
+  let timer;
+  const finish = () => { clearTimeout(timer); removeEventListener("keydown", finish, true); box.remove(); };
+  const step = () => {
+    if (i >= lines.length) { timer = setTimeout(finish, 600); return; }
+    const [cls, text] = lines[i++];
+    box.append(el("div", cls, text));
+    timer = setTimeout(step, 230);
+  };
+  box.addEventListener("click", finish);
+  addEventListener("keydown", finish, true);
+  step();
+}
+
+// ---------- wire up ----------
+const input = $("#cmd");
+$("#prompt").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  if (locked) return;
+  const v = input.value;
+  input.value = "";
+  if (v.trim()) state.history.push(v);
+  state.hpos = state.history.length;
+  run(v);
+});
+input.addEventListener("keydown", (ev) => {
+  if (ev.key === "Tab") { ev.preventDefault(); input.value = complete(input.value); }
+  else if (ev.key === "ArrowUp") { ev.preventDefault(); if (state.hpos > 0) input.value = state.history[--state.hpos]; }
+  else if (ev.key === "ArrowDown") { ev.preventDefault(); state.hpos = Math.min(state.history.length, state.hpos + 1); input.value = state.history[state.hpos] || ""; }
+});
+input.addEventListener("focus", () => { $("#mode").textContent = "COMMAND"; $("#mode").classList.add("typing"); });
+input.addEventListener("blur", () => { $("#mode").textContent = "NORMAL"; $("#mode").classList.remove("typing"); });
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") { closeOverlay(); input.blur(); return; }
+  if (locked || ev.target === input || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (!$("#overlay").hidden) { if (ev.key === "q") closeOverlay(); return; }
+  const k = ev.key;
+  if (k === "1") go("today");
+  else if (k === "2") go("map");
+  else if (k === "3") go("week");
+  else if (k === "j") move(1);
+  else if (k === "k") move(-1);
+  else if (k === "h") state.view === "week" ? setWeek(state.weekIdx + 1) : setDay(state.dayIdx + 1);
+  else if (k === "l") state.view === "week" ? setWeek(state.weekIdx - 1) : setDay(state.dayIdx - 1);
+  else if (k === "x" && state.view === "today") toggleRead(state.sel);
+  else if (k === "o" && state.view === "today") openCard(state.sel);
+  else if (k === ":") { ev.preventDefault(); input.focus(); }
+  else if (k === "/") { ev.preventDefault(); input.value = "grep "; input.focus(); }
+  else if (k === "?") help();
+  else if (k === "t") cycleTheme();
+});
+$("#overlay").addEventListener("click", (ev) => { if (ev.target.id === "overlay") closeOverlay(); });
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
+$("#theme-btn").addEventListener("click", cycleTheme);
+window.addEventListener("hashchange", () => { if (!locked) route(); });
+
+// ---------- lock: the data is AES-GCM sealed; the key comes from the password (PBKDF2-SHA256) ----------
+const b64d = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const b64e = (u) => btoa(String.fromCharCode(...u));
+async function deriveKey(pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: b64d(SEALED.salt), iterations: SEALED.iter, hash: "SHA-256" }, base, 256);
+  return new Uint8Array(bits);
+}
+async function openWith(raw) {
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(SEALED.nonce) }, key, b64d(SEALED.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+function init(data) {
+  DATA = data;
+  GLOSSARY = DATA.glossary;
+  AREAS = DATA.areas;
+  TERM_RE = new RegExp("\\b(" + Object.keys(GLOSSARY).sort((a, b) => b.length - a.length)
+    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "i");
+  locked = false;
+  const box = $("#lockbox");
+  if (box) box.remove();
+  $("#titletext").textContent = "pr-digest: " + DATA.repo;
+  $("#gen").textContent = "updated " + DATA.generated + " \u00b7 ";
+  state.dayIdx = Math.max(0, DATA.days.findIndex((d) => d.picks.length > 0));
+  renderToday();
+  renderMap();
+  renderWeek();
+  route();
+  echo("tip: press ? for keys. h and l change the day. try: man kv cache");
+  boot();
+}
+
+function showLock() {
+  document.querySelectorAll("#screen > section").forEach((s) => { s.hidden = true; });
+  const box = el("section");
+  box.id = "lockbox";
+  const form = el("form");
+  const pw = el("input");
+  pw.type = "password";
+  pw.autocomplete = "current-password";
+  pw.id = "pw";
+  pw.style.cssText = "font:inherit;background:var(--mantle);color:var(--text);border:1px solid var(--surface);padding:2px 6px;width:min(320px,70vw)";
+  const remember = el("input");
+  remember.type = "checkbox";
+  remember.checked = true;
+  remember.id = "remember";
+  const msg = el("div", "dim", "");
+  const l1 = el("label");
+  l1.htmlFor = "pw";
+  l1.textContent = "password: ";
+  const l2 = el("label", "sub");
+  l2.append(remember, " remember on this device");
+  form.append(l1, pw, el("div"), l2);
+  box.append(cmdLine("pr-digest unlock"), el("div", "sub", "this digest is locked. type your password, then press enter."), el("div", null, "\u00a0"), form, msg);
+  $("#screen").append(box);
+  if (!window.crypto || !crypto.subtle) {
+    msg.textContent = "this browser blocks decryption on this page. open the https link instead.";
+    msg.className = "tag warn";
+    return;
+  }
+  pw.focus();
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    msg.className = "dim";
+    msg.textContent = "checking...";
+    try {
+      const raw = await deriveKey(pw.value);
+      const data = await openWith(raw);
+      if (remember.checked) store.set("key", { salt: SEALED.salt, key: b64e(raw) });
+      init(data);
+    } catch (e) {
+      msg.className = "tag warn";
+      msg.textContent = "wrong password. try again.";
+      pw.select();
+    }
+  });
+}
+
+async function start() {
+  setTheme(store.get("theme", "mocha"));
+  state.streak = countStreak();
+  const saved = store.get("key", null);
+  if (saved && saved.salt === SEALED.salt && window.crypto && crypto.subtle) {
+    try { init(await openWith(b64d(saved.key))); return; } catch (e) { store.set("key", null); }
+  }
+  showLock();
+}
+start();
+</script>
+</body>
+</html>

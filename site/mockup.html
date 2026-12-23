@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="mocha">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pr-digest: vllm (mockup)</title>
+<style>
+[data-theme=mocha] { --bg:#1e1e2e; --mantle:#181825; --crust:#11111b; --surface:#313244; --overlay:#6c7086; --sub:#a6adc8; --text:#cdd6f4;
+  --blue:#89b4fa; --mauve:#cba6f7; --green:#a6e3a1; --peach:#fab387; --red:#f38ba8; --yellow:#f9e2af; --teal:#94e2d5; }
+[data-theme=latte] { --bg:#eff1f5; --mantle:#e6e9ef; --crust:#dce0e8; --surface:#ccd0da; --overlay:#9ca0b0; --sub:#6c6f85; --text:#4c4f69;
+  --blue:#1e66f5; --mauve:#8839ef; --green:#40a02b; --peach:#fe640b; --red:#d20f39; --yellow:#df8e1d; --teal:#179299; }
+[data-theme=crt] { --bg:#0a120b; --mantle:#060b07; --crust:#000; --surface:#163a20; --overlay:#3f8a52; --sub:#6fd08a; --text:#9dffad;
+  --blue:#9dffad; --mauve:#c6ffa8; --green:#9dffad; --peach:#e3ff9d; --red:#ff9d9d; --yellow:#efff9d; --teal:#9dffe0; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--crust); color: var(--text);
+  font: 14px/1.6 "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, "SF Mono", Menlo, monospace; }
+button { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+a { color: var(--blue); }
+.term { position: relative; max-width: 980px; height: calc(100dvh - 32px); margin: 16px auto; background: var(--bg);
+  border: 1px solid var(--surface); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.titlebar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--mantle); color: var(--sub); font-size: 12px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.titlebar .title { flex: 1; text-align: center; }
+.mockflag { color: var(--yellow); }
+.tabs { display: flex; align-items: center; gap: 2px; background: var(--mantle); border-top: 1px solid var(--surface);
+  border-bottom: 1px solid var(--surface); padding: 0 8px; font-size: 13px; }
+.tabs .tab { color: var(--sub); padding: 3px 10px; }
+.tabs .tab.on { background: var(--blue); color: var(--crust); font-weight: 700; }
+.tabs .right { margin-left: auto; color: var(--sub); padding: 3px 6px; }
+.tabs .right button { color: var(--mauve); }
+#screen { flex: 1; overflow-y: auto; padding: 12px 18px 24px; }
+.cmd { margin: 4px 0 6px; color: var(--text); }
+.cmd::before { content: "$ "; color: var(--green); }
+.dim { color: var(--overlay); }
+.sub { color: var(--sub); }
+.hi { color: var(--text); font-weight: 700; }
+.btn { color: var(--blue); }
+.btn:hover, .node:hover { text-decoration: underline; }
+.word { color: var(--yellow); border-bottom: 1px dotted var(--yellow); cursor: help; }
+details.lane { margin: 12px 0 2px; }
+summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "\25B8"; }
+details[open] > summary::before { content: "\25BE"; }
+.rule { flex: 1; border-bottom: 1px dashed currentColor; opacity: .35; transform: translateY(-3px); }
+.card { border-left: 2px solid var(--surface); margin: 8px 0 14px 4px; padding: 2px 0 4px 12px; }
+.card.sel { border-left-color: var(--lane); background: color-mix(in srgb, var(--lane) 8%, transparent); }
+.card.flash { animation: flash 1.2s; }
+@keyframes flash { 0%, 60% { background: color-mix(in srgb, var(--lane) 30%, transparent); } }
+.card.done .title, .card.done dd { opacity: .55; }
+.head { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.idx { color: var(--lane); }
+.title { font-weight: 700; }
+.tag { color: var(--yellow); font-size: 12px; }
+.tag.ok { color: var(--green); }
+dl { display: grid; grid-template-columns: 8ch 1fr; gap: 0 8px; margin: 4px 0; }
+dt { color: var(--sub); }
+dd { margin: 0; }
+code { font-family: inherit; color: var(--teal); margin-right: 14px; }
+.add { color: var(--green); }
+.del { color: var(--red); }
+.foot { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; margin-top: 2px; }
+.foot .right { margin-left: auto; }
+.oline { display: grid; grid-template-columns: 8ch 1fr; gap: 0 8px; padding-left: 16px; }
+.otag { color: var(--mauve); }
+.tree { margin: 10px 0; }
+.trow { display: grid; grid-template-columns: minmax(0, 40ch) 9ch auto; align-items: baseline; white-space: pre; }
+.node { padding: 0 3px; border-radius: 3px; }
+.node.sel { background: var(--surface); }
+.spark { color: var(--teal); }
+.new { color: var(--green); }
+.explain { margin-top: 14px; border-top: 1px dashed var(--surface); padding-top: 8px; }
+.brow { display: grid; grid-template-columns: 22ch 5ch 1fr; gap: 0 8px; white-space: pre; overflow: hidden; }
+h2.md { font-size: inherit; color: var(--mauve); margin: 18px 0 4px; }
+h2.md::before { content: "## "; color: var(--overlay); }
+.lanehead { font-weight: 700; margin-top: 6px; }
+.ind { padding-left: 2ch; }
+.st-open { color: var(--yellow); }
+.st-ok { color: var(--green); }
+.status { display: flex; background: var(--mantle); border-top: 1px solid var(--surface); font-size: 12px; }
+.status > span { padding: 2px 10px; border-right: 1px solid var(--surface); color: var(--sub); white-space: nowrap; }
+.status .mode { background: var(--blue); color: var(--crust); font-weight: 700; }
+.status .mode.typing { background: var(--green); }
+.status .right { margin-left: auto; border-right: 0; border-left: 1px solid var(--surface); }
+#echo { min-height: 1.6em; padding: 2px 18px; color: var(--sub); font-size: 13px; white-space: pre-wrap; }
+#echo.err { color: var(--red); }
+#prompt { display: flex; gap: 8px; padding: 4px 18px 10px; }
+.user { color: var(--green); font-weight: 700; }
+.host { color: var(--blue); font-weight: 700; }
+#cmd { flex: 1; min-width: 0; font: inherit; font-size: 15px; background: none; border: 0; outline: none; color: var(--text); caret-color: var(--green); }
+#cmd::placeholder { color: var(--overlay); }
+#overlay { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--crust) 70%, transparent); }
+#overlay[hidden] { display: none; }
+.manpage { background: var(--mantle); border: 1px solid var(--surface); border-radius: 8px; padding: 14px 20px; width: min(660px, 100%); max-height: 100%; overflow: auto; }
+.manhead { display: flex; justify-content: space-between; color: var(--sub); font-weight: 700; }
+.manpage h3 { font-size: inherit; margin: 12px 0 2px; }
+.manpage .ind { padding-left: 6ch; white-space: pre-wrap; }
+.mfoot { margin-top: 14px; color: var(--overlay); text-align: right; font-size: 12px; }
+.boot { position: absolute; inset: 0; z-index: 15; background: var(--bg); padding: 16px 18px; white-space: pre-wrap; cursor: pointer; }
+.boot .ok { color: var(--green); }
+.boot .cmd { margin: 0 0 4px; }
+#toast { position: absolute; right: 16px; bottom: 96px; z-index: 30; max-width: 80%; background: var(--mantle); color: var(--text);
+  border: 1px solid var(--green); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+#toast b { color: var(--green); }
+[data-theme=crt] .term { text-shadow: 0 0 3px rgba(157,255,173,.55); }
+[data-theme=crt] .term::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 40;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  .term { margin: 0; height: 100dvh; border: 0; border-radius: 0; }
+  .lights, .status .right, #mh-r { display: none; }
+  #screen { padding: 10px 12px 20px; }
+  dl, .oline { grid-template-columns: 7ch 1fr; }
+  .trow { grid-template-columns: minmax(0, 1fr) 8ch; }
+  .trow .new { display: none; }
+  .brow { grid-template-columns: 15ch 4ch 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="term">
+  <div class="titlebar">
+    <span class="lights"><i style="background:#f38ba8"></i><i style="background:#f9e2af"></i><i style="background:#a6e3a1"></i></span>
+    <span class="title">hdsd1007@pr-digest: ~/vllm</span>
+    <span class="mockflag">[mockup: made-up data]</span>
+  </div>
+  <nav class="tabs">
+    <button class="tab" data-view="today">1:today</button>
+    <button class="tab" data-view="map">2:map</button>
+    <button class="tab" data-view="week">3:week</button>
+    <span class="right">22 dec 2026 · <button id="theme-btn" type="button">theme</button></span>
+  </nav>
+  <main id="screen">
+    <section id="s-today"></section>
+    <section id="s-map" hidden></section>
+    <section id="s-week" hidden></section>
+  </main>
+  <div class="status">
+    <span class="mode" id="mode">NORMAL</span>
+    <span id="st-view"></span>
+    <span id="st-read"></span>
+    <span id="st-streak"></span>
+    <span class="right">? help · : command · esc back</span>
+  </div>
+  <div id="echo"></div>
+  <form id="prompt" autocomplete="off">
+    <label for="cmd"><span class="user">hdsd1007</span><span class="dim">@</span><span class="host">vllm</span><span class="dim">:~$</span></label>
+    <input id="cmd" spellcheck="false" placeholder="type help, or press ? for keys">
+  </form>
+  <div id="overlay" hidden>
+    <div class="manpage">
+      <div class="manhead"><span id="mh-l"></span><span id="mh-c"></span><span id="mh-r"></span></div>
+      <div id="manbody"></div>
+      <div class="mfoot">q or esc to close</div>
+    </div>
+  </div>
+  <div id="toast" hidden></div>
+</div>
+
+<script>
+const PR_URL = "https://github.com/vllm-project/vllm/pulls";
+const ISSUE_URL = "https://github.com/vllm-project/vllm/issues";
+const DAY = "2026-12-22";
+const SPARK = "\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588";
+const THEMES = ["mocha", "latte", "crt"];
+
+const LANES = {
+  kv:   { name: "scheduler + kv cache",  color: "var(--blue)" },
+  kern: { name: "kernels + attention",   color: "var(--mauve)" },
+  spec: { name: "speculative decoding",  color: "var(--green)" },
+  dist: { name: "distributed + serving", color: "var(--peach)" },
+};
+
+// term -> [meaning, see also]
+const GLOSSARY = {
+  "kv cache": ["The stored keys and values of earlier tokens. The model reads them for each new token, so it does not compute them again.", ["prefill", "block table"]],
+  "prefill": ["The first step of a request. The model reads the full prompt in one pass and fills the KV cache.", ["decode", "chunked prefill"]],
+  "decode": ["The steps after prefill. The model makes one new token in each step.", ["prefill", "kv cache"]],
+  "prefix caching": ["Requests that start with the same text share the same KV cache blocks. The model does not compute that part again.", ["kv cache", "block table"]],
+  "chunked prefill": ["A long prompt is cut into parts. Each step runs one part together with decode work from other requests.", ["prefill", "continuous batching"]],
+  "cuda graph": ["A recorded set of GPU jobs. The GPU starts the full set with one command, and this saves time.", ["decode"]],
+  "eagle": ["A method for speculative decoding. A small extra layer guesses the next tokens from the hidden states of the main model.", ["decode"]],
+  "block table": ["A list for each request. It shows which memory blocks hold the KV cache of that request, like a page table in an operating system.", ["kv cache", "prefix caching"]],
+  "continuous batching": ["The scheduler adds and removes requests at each step. It does not wait for the full batch to finish.", ["chunked prefill"]],
+  "sliding window": ["The model looks back only at the last N tokens, not at all earlier tokens.", ["decode"]],
+  "disaggregated prefill": ["Prefill runs on one set of GPUs and decode runs on a different set. The KV cache moves between them.", ["prefill", "decode", "kv cache"]],
+  "tensor parallel": ["One model layer is split across many GPUs. Each GPU computes one part, then the GPUs share the results.", ["disaggregated prefill"]],
+};
+
+const AREAS = {
+  api:    { name: "API server", lane: "dist", files: ["vllm/entrypoints/openai/"],
+            text: "It takes requests in the OpenAI format. It sends each request to the engine and streams the tokens back.",
+            paper: "Not in the paper as its own part." },
+  engine: { name: "Engine core", lane: "kv", files: ["vllm/v1/engine/core.py"],
+            text: "It runs the main loop. In each step, it gets a batch from the scheduler and sends the batch to the model runner.",
+            paper: "The central scheduler and engine of the vLLM system." },
+  sched:  { name: "Scheduler", lane: "kv", files: ["vllm/v1/core/sched/scheduler.py"],
+            text: "It decides which requests run in each step. It adds new requests while other requests still run ({continuous batching}).",
+            paper: "Scheduling and preemption (section 4.5). The batching idea comes from the Orca paper." },
+  kv:     { name: "KV cache manager", lane: "kv", files: ["vllm/v1/core/kv_cache_manager.py", "vllm/v1/core/block_pool.py"],
+            text: "It gives each request blocks of GPU memory for its {KV cache}. Requests with the same start text share blocks ({prefix caching}).",
+            paper: "PagedAttention and the {block table} (sections 4.1 and 4.2)." },
+  runner: { name: "Model runner", lane: "kern", files: ["vllm/v1/worker/gpu_model_runner.py"],
+            text: "It prepares the input for each step and runs the model on the GPU. It uses a {CUDA graph} to start GPU work faster.",
+            paper: "Not in the paper as its own part." },
+  attn:   { name: "Attention kernels", lane: "kern", files: ["vllm/v1/attention/backends/", "csrc/attention/"],
+            text: "They compute attention over the KV cache blocks. vLLM has several backends, for example FlashAttention and FlashInfer.",
+            paper: "The PagedAttention kernel (section 4.1)." },
+  spec:   { name: "Spec decode", lane: "spec", files: ["vllm/v1/spec_decode/"],
+            text: "A small draft model guesses the next tokens. The main model checks all guesses in one step and keeps the correct ones.",
+            paper: "Not in the paper. Added later." },
+  dist:   { name: "Distributed + KV transfer", lane: "dist", files: ["vllm/distributed/", "vllm/distributed/kv_transfer/"],
+            text: "It splits one model across many GPUs ({tensor parallel}). It also moves the KV cache between machines for {disaggregated prefill}.",
+            paper: "Distributed execution (section 4.6). KV transfer came later." },
+};
+
+// [tree prefix, area id or null, sparkline (changes per day, last 7 days) or label]
+const TREE = [
+  ["", null, "request"],
+  ["\u2514\u2500 ", "api", [1, 1, 2, 1, 1, 3, 1]],
+  ["   \u2514\u2500 ", "engine", [1, 2, 1, 1, 2, 1, 1]],
+  ["      \u251C\u2500 ", "sched", [2, 3, 5, 3, 1, 7, 2]],
+  ["      \u2502  \u2514\u2500 ", "kv", [3, 5, 2, 6, 3, 5, 4]],
+  ["      \u2514\u2500 ", "runner", [2, 1, 3, 2, 2, 1, 3]],
+  ["         \u251C\u2500 ", "attn", [5, 3, 6, 2, 4, 7, 5]],
+  ["         \u2514\u2500 ", "spec", [1, 2, 1, 3, 1, 5, 2]],
+  ["", null, " "],
+  ["", null, "around all parts, when a model needs many GPUs"],
+  ["\u2514\u2500 ", "dist", [1, 3, 2, 1, 4, 2, 5]],
+];
+
+const CARDS = [
+  { lane: "kv", area: "kv", title: "Prefix cache frees the oldest blocks first", first: true, files: 3, add: 42, del: 18,
+    what: "The {KV cache} manager now frees the oldest unused blocks first.",
+    why: "Before this change, new requests removed shared prefixes too early.",
+    effect: "Chat servers get more {prefix caching} hits. Repeated system prompts run faster.",
+    paper: "Block table (sections 4.1, 4.2)", read: ["vllm/v1/core/kv_cache_manager.py", "vllm/v1/core/block_pool.py"] },
+  { lane: "kv", area: "sched", title: "Scheduler limits long prompts in each step", first: false, files: 5, add: 180, del: 60,
+    what: "The scheduler now sets a token limit for each part of a {chunked prefill}.",
+    why: "Long prompts used the full step. Short requests waited for their next token.",
+    effect: "Short requests wait less when long prompts arrive.",
+    paper: "Scheduling (section 4.5)", read: ["vllm/v1/core/sched/scheduler.py"] },
+  { lane: "kern", area: "attn", title: "FlashInfer backend supports sliding window decode", first: false, files: 9, add: 610, del: 95,
+    what: "The FlashInfer backend now runs {decode} for models with a {sliding window}.",
+    why: "Before this change, these models used a slower backend.",
+    effect: "Faster decode for these models on NVIDIA GPUs.",
+    paper: "PagedAttention kernel (section 4.1)", read: ["vllm/v1/attention/backends/flashinfer.py"] },
+  { lane: "spec", area: "spec", title: "EAGLE draft step runs in a CUDA graph", first: false, files: 4, add: 220, del: 40,
+    what: "The {EAGLE} draft step now runs inside a {CUDA graph}.",
+    why: "Without the graph, each draft step started many small GPU jobs. This added time.",
+    effect: "Less time per token when speculative decoding is on.",
+    paper: "Not in the paper. Added later.", read: ["vllm/v1/spec_decode/eagle.py", "vllm/v1/worker/gpu_model_runner.py"] },
+  { lane: "dist", area: "dist", title: "KV transfer sends blocks in groups", first: true, files: 2, add: 75, del: 30,
+    what: "The KV connector for {disaggregated prefill} now sends blocks in groups.",
+    why: "It sent one message for each block. This was slow between machines.",
+    effect: "Decode machines wait less for the KV cache from prefill machines.",
+    paper: "Not in the paper. Added later.", read: ["vllm/distributed/kv_transfer/"] },
+];
+
+const OTHER = [
+  { tag: "models", n: 12, lines: ["Support for a new vision model", "Fix weight loading for one mixture-of-experts model"] },
+  { tag: "tests", n: 9, lines: ["Faster test setup for GPU jobs", "Pin the version of a test package"] },
+  { tag: "docs", n: 6, lines: ["New page on how to use LoRA adapters", "Fix broken links in the install guide"] },
+  { tag: "misc", n: 4, lines: ["Clearer error when the GPU has too little memory"] },
+];
+
+const WEEK = {
+  title: "week 51 \u00b7 15 to 21 dec 2026",
+  total: 212,
+  lanes: { kv: 22, kern: 19, spec: 11, dist: 12 },
+  themes: {
+    kv:   ["Most work was on {prefix caching}: better eviction and fewer copies.", "The scheduler got new limits for {chunked prefill}."],
+    kern: ["Two new kernels for FP8 attention on new GPUs.", "FlashInfer now supports more model types."],
+    spec: ["{EAGLE} got faster with a {CUDA graph}.", "A fix for wrong tokens when the draft model and the main model use different vocabularies."],
+    dist: ["{disaggregated prefill} now moves KV data in groups.", "The API server got a fix for streamed tool calls."],
+  },
+  rfcs: [
+    { title: "One KV cache layout for all attention backends", status: "open", note: "people discuss it",
+      text: "Each attention backend now keeps its own KV cache layout. This RFC proposes one shared layout. The goal is less code and fewer copy steps." },
+    { title: "Remove an old code path in the sampler", status: "accepted", note: "work started",
+      text: "Two sampler paths do the same work. This RFC proposes to keep only the newer path. Tests will check that the outputs do not change." },
+  ],
+  gfi: [
+    { lane: "kv",   title: "Add a test for the order of prefix cache eviction" },
+    { lane: "kv",   title: "Make the scheduler log message show the token limit" },
+    { lane: "kern", title: "Add a unit test for the sliding window mask" },
+    { lane: "spec", title: "Add type hints to the EAGLE proposer" },
+    { lane: "dist", title: "Document the settings of the KV connector" },
+  ],
+};
+
+const ACH = {
+  man:      "first man page: you looked up a word",
+  zero:     "inbox zero: you read all changes of the day",
+  pick:     "first pick: you put a good first issue on your list",
+  explorer: "explorer: you opened every part of the map",
+  sudo:     "nice try: this digest is read only",
+};
+
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem("prd." + k)); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("prd." + k, JSON.stringify(v)); } catch (e) { /* private mode: no memory */ } },
+};
+const state = { view: "today", sel: 0, area: "sched", filter: "", history: [], hpos: 0, streak: 1 };
+
+// All page text goes in through textContent: real PR text is untrusted.
+const $ = (s) => document.querySelector(s);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function btn(text, fn, cls) {
+  const b = el("button", cls || "btn", text);
+  b.type = "button";
+  b.addEventListener("click", (ev) => { ev.stopPropagation(); fn(); });
+  return b;
+}
+function rich(text) {
+  const frag = document.createDocumentFragment();
+  text.split(/\{([^}]+)\}/).forEach((part, i) => {
+    if (i % 2 === 0) { if (part) frag.append(part); return; }
+    frag.append(btn(part, () => man(part.toLowerCase()), "word"));
+  });
+  return frag;
+}
+function row(dl, key, value) {
+  const dd = el("dd");
+  dd.append(value);
+  dl.append(el("dt", null, key), dd);
+}
+const cmdLine = (text) => el("div", "cmd", text);
+const laneColor = (lane) => LANES[lane].color;
+
+function echo(msg, err) {
+  const e = $("#echo");
+  e.textContent = msg;
+  e.classList.toggle("err", !!err);
+}
+function toast(kind, msg) {
+  const t = $("#toast");
+  t.replaceChildren(el("b", null, "[" + kind + "] "), msg);
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+function unlock(id) {
+  const got = store.get("ach", []);
+  if (got.includes(id)) return;
+  store.set("ach", got.concat(id));
+  toast("achievement unlocked", ACH[id]);
+}
+
+// ---------- today ----------
+const readSet = () => store.get("read", []);
+const match = (c) => !state.filter ||
+  [c.title, c.what, c.why, c.effect, c.read.join(" ")].join(" ").toLowerCase().includes(state.filter);
+
+function diffStat(c) {
+  const f = document.createDocumentFragment();
+  const total = c.add + c.del;
+  const width = Math.min(20, Math.max(4, Math.round(Math.log2(total) * 2)));
+  const plus = Math.round(width * c.add / total);
+  const size = total < 150 ? "small" : total < 500 ? "medium" : "large";
+  f.append(c.files + " files  ", el("span", "add", "+" + c.add), " ", el("span", "del", "-" + c.del), "  ",
+           el("span", "add", "+".repeat(plus)), el("span", "del", "-".repeat(width - plus)), el("span", "dim", "  " + size));
+  return f;
+}
+
+function card(i) {
+  const c = CARDS[i];
+  const done = readSet().includes(i);
+  const a = el("article", "card" + (done ? " done" : "") + (i === state.sel ? " sel" : ""));
+  a.id = "card-" + i;
+  a.style.setProperty("--lane", laneColor(c.lane));
+  a.addEventListener("click", () => select(i));
+  const head = el("div", "head");
+  head.append(el("span", "idx", "[" + (i + 1) + "]"), el("span", "title", c.title));
+  if (c.first) head.append(el("span", "tag", "\u2605 good first read"));
+  if (done) head.append(el("span", "tag ok", "\u2713 read"));
+  a.append(head);
+  const dl = el("dl");
+  row(dl, "what", rich(c.what));
+  row(dl, "why", rich(c.why));
+  row(dl, "effect", rich(c.effect));
+  row(dl, "paper", c.paper);
+  row(dl, "diff", diffStat(c));
+  const files = document.createDocumentFragment();
+  c.read.forEach((f) => files.append(el("code", null, f)));
+  row(dl, "read", files);
+  a.append(dl);
+  const foot = el("div", "foot");
+  foot.append(btn(done ? "[x] mark unread" : "[x] mark read", () => toggleRead(i)),
+              btn("[o] open on github", () => openCard(i)),
+              el("span", "dim right", "model summary"));
+  a.append(foot);
+  return a;
+}
+
+function renderToday() {
+  const s = $("#s-today");
+  const otherN = OTHER.reduce((n, g) => n + g.n, 0);
+  s.replaceChildren(cmdLine("digest today --day " + DAY));
+  const l1 = el("div");
+  l1.append(el("span", "hi", CARDS.length + " changes in your lanes"), el("span", "dim", "  \u00b7  " + otherN + " other  \u00b7  "),
+            btn("\u2039 21 dec", () => echo("mockup: the real site loads 21 dec here.")), " ",
+            el("span", "hi", "[22 dec]"), " ",
+            btn("23 dec \u203A", () => echo("23 dec: the future is not merged yet.")));
+  const words = Object.keys(GLOSSARY);
+  const wotd = words[new Date().getDate() % words.length];
+  const l2 = el("div", "sub");
+  l2.append("word of the day: ", rich("{" + wotd + "}"), el("span", "dim", "   (yellow words open their meaning)"));
+  s.append(l1, l2);
+  if (state.filter) {
+    const n = CARDS.filter(match).length;
+    s.append(el("div", "sub", "grep \"" + state.filter + "\": " + n + " of " + CARDS.length + " cards. type grep with no word to clear."));
+  }
+  Object.entries(LANES).forEach(([id, lane]) => {
+    const idx = CARDS.map((c, i) => i).filter((i) => CARDS[i].lane === id && match(CARDS[i]));
+    const d = el("details", "lane");
+    d.open = true;
+    const sum = el("summary");
+    sum.style.color = lane.color;
+    sum.append(el("span", null, lane.name), el("span", "rule"), el("span", null, String(idx.length)));
+    d.append(sum);
+    if (!idx.length) d.append(el("div", "dim ind", state.filter ? "no match" : "no changes today"));
+    idx.forEach((i) => d.append(card(i)));
+    s.append(d);
+  });
+  const o = el("details", "lane");
+  const sum = el("summary");
+  sum.style.color = "var(--sub)";
+  sum.append(el("span", null, otherN + " other changes, outside your lanes"), el("span", "rule"));
+  o.append(sum);
+  OTHER.forEach((g) => {
+    g.lines.forEach((line) => { const r = el("div", "oline"); r.append(el("span", "otag", g.tag), el("span", null, line)); o.append(r); });
+    if (g.n > g.lines.length) {
+      const r = el("div", "oline");
+      r.append(el("span"), el("span", "dim", "... and " + (g.n - g.lines.length) + " more"));
+      o.append(r);
+    }
+  });
+  s.append(o);
+}
+
+function select(i) {
+  state.sel = i;
+  document.querySelectorAll(".card").forEach((c) => c.classList.toggle("sel", c.id === "card-" + i));
+}
+function showCard(i, flash) {
+  if (!$("#card-" + i)) { state.filter = ""; renderToday(); }
+  go("today");
+  select(i);
+  const c = $("#card-" + i);
+  c.closest("details").open = true;
+  c.scrollIntoView({ block: flash ? "start" : "nearest", behavior: "smooth" });
+  if (flash) { c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+}
+function toggleRead(i) {
+  if (!CARDS[i]) { echo("read: no card " + (i + 1), true); return; }
+  const r = readSet();
+  const now = r.includes(i) ? r.filter((x) => x !== i) : r.concat(i);
+  store.set("read", now);
+  const old = $("#card-" + i);
+  if (old) old.replaceWith(card(i));
+  updateStatus();
+  echo((now.includes(i) ? "marked [" : "unmarked [") + (i + 1) + "]");
+  if (now.length === CARDS.length) unlock("zero");
+}
+function openCard(i) {
+  if (!CARDS[i]) { echo("open: no card " + (i + 1), true); return; }
+  window.open(PR_URL, "_blank", "noopener");
+  echo("opened [" + (i + 1) + "] on github. mockup: it opens the list of pull requests.");
+}
+
+// ---------- map ----------
+function renderMap() {
+  const s = $("#s-map");
+  s.replaceChildren(cmdLine("digest map"),
+    el("div", "sub", "a request moves down this tree. click a part. the bars show changes per day, last 7 days."));
+  const tree = el("div", "tree");
+  TREE.forEach(([prefix, id, extra]) => {
+    const r = el("div", "trow");
+    const left = el("span");
+    left.append(el("span", "dim", prefix));
+    if (!id) { left.append(el("span", "dim", extra)); r.append(left); tree.append(r); return; }
+    const a = AREAS[id];
+    const b = btn(a.name + (id === "spec" ? " (when on)" : ""), () => explain(id), "node");
+    b.dataset.area = id;
+    b.style.color = laneColor(a.lane);
+    left.append(b);
+    const n = CARDS.filter((c) => c.area === id).length;
+    r.append(left, el("span", "spark", extra.map((v) => SPARK[v]).join("")), el("span", "new", n ? "\u25CF " + n + " new" : ""));
+    tree.append(r);
+  });
+  s.append(tree, el("div", "explain"));
+  explain(state.area, true);
+}
+
+function explain(id, quiet) {
+  state.area = id;
+  document.querySelectorAll(".node").forEach((b) => b.classList.toggle("sel", b.dataset.area === id));
+  const a = AREAS[id];
+  const box = $("#s-map .explain");
+  box.replaceChildren(cmdLine("digest explain " + a.name.toLowerCase()));
+  const dl = el("dl");
+  const name = el("span");
+  name.append(el("span", "hi", a.name), el("span", "dim", "  lane: "), el("span", null, LANES[a.lane].name));
+  name.lastChild.style.color = laneColor(a.lane);
+  row(dl, "name", name);
+  row(dl, "what", rich(a.text));
+  row(dl, "paper", rich(a.paper));
+  const files = document.createDocumentFragment();
+  a.files.forEach((f) => files.append(el("code", null, f)));
+  row(dl, "files", files);
+  const changes = el("div");
+  CARDS.forEach((c, i) => {
+    if (c.area !== id) return;
+    const line = el("div");
+    line.append(btn("[" + (i + 1) + "] " + c.title, () => showCard(i, true)));
+    changes.append(line);
+  });
+  if (!changes.children.length) changes.append(el("span", "dim", "none today"));
+  row(dl, "today", changes);
+  box.append(dl);
+  if (quiet) return;
+  const seen = store.get("seen", []);
+  if (!seen.includes(id)) store.set("seen", seen.concat(id));
+  if (Object.keys(AREAS).every((k) => seen.concat(id).includes(k))) unlock("explorer");
+}
+
+// ---------- week ----------
+function bar(label, n, color) {
+  const r = el("div", "brow");
+  const width = Math.max(1, Math.round(28 * n / WEEK.total));
+  const fill = el("span", null, "\u2588".repeat(width));
+  fill.style.color = color;
+  const rest = el("span", "dim", "\u2591".repeat(28 - width));
+  const lab = el("span", null, label);
+  lab.style.color = color;
+  const b = el("span");
+  b.append(fill, rest);
+  r.append(lab, el("span", "hi", String(n).padStart(4)), b);
+  return r;
+}
+
+function renderWeek() {
+  const s = $("#s-week");
+  s.replaceChildren(cmdLine("digest week"), el("div", "hi", WEEK.title));
+  const inLanes = Object.values(WEEK.lanes).reduce((a, b) => a + b, 0);
+  const bars = el("div", "tree");
+  bars.append(bar("changes added", WEEK.total, "var(--text)"), bar("in your lanes", inLanes, "var(--teal)"));
+  Object.entries(WEEK.lanes).forEach(([id, n]) => bars.append(bar("  " + LANES[id].name, n, laneColor(id))));
+  s.append(bars);
+
+  s.append(el("h2", "md", "what happened in your lanes"));
+  Object.entries(WEEK.themes).forEach(([id, lines]) => {
+    const h = el("div", "lanehead", LANES[id].name);
+    h.style.color = laneColor(id);
+    s.append(h);
+    lines.forEach((line) => { const d = el("div", "ind"); d.append("- ", rich(line)); s.append(d); });
+  });
+
+  s.append(el("h2", "md", "new design ideas (rfc)"));
+  WEEK.rfcs.forEach((r) => {
+    const head = el("div");
+    head.append(el("span", r.status === "open" ? "st-open" : "st-ok", "[" + r.status + "]"), " ", el("span", "hi", r.title));
+    const body = el("div", "ind sub", r.text);
+    const foot = el("div", "ind");
+    foot.append(el("span", "dim", r.note + "  \u00b7  "), btn("read the discussion \u2197", () => window.open(ISSUE_URL, "_blank", "noopener")));
+    s.append(head, body, foot, el("div", null, "\u00a0"));
+  });
+
+  s.append(el("h2", "md", "start here: good first issues"),
+           el("div", "dim", "click [ ] to put one on your list. your list stays in this browser."));
+  const picks = store.get("picks", []);
+  WEEK.gfi.forEach((g, i) => {
+    const line = el("div");
+    const on = picks.includes(i);
+    line.append(btn(on ? "[*]" : "[ ]", () => togglePick(i), on ? "btn st-ok" : "btn"), " ", el("span", on ? "hi" : null, g.title), "  ");
+    const tag = el("span", null, LANES[g.lane].name);
+    tag.style.color = laneColor(g.lane);
+    line.append(tag, "  ", btn("open \u2197", () => window.open(ISSUE_URL, "_blank", "noopener")));
+    s.append(line);
+  });
+}
+function togglePick(i) {
+  const p = store.get("picks", []);
+  const now = p.includes(i) ? p.filter((x) => x !== i) : p.concat(i);
+  store.set("picks", now);
+  renderWeek();
+  if (now.includes(i)) { echo("on your list: " + WEEK.gfi[i].title); unlock("pick"); }
+}
+
+// ---------- overlays ----------
+function showMan(name, center, sections) {
+  $("#mh-l").textContent = name;
+  $("#mh-c").textContent = center;
+  $("#mh-r").textContent = name;
+  const body = $("#manbody");
+  body.replaceChildren();
+  sections.forEach(([h, lines]) => {
+    body.append(el("h3", null, h));
+    lines.forEach((line) => { const d = el("div", "ind"); d.append(line); body.append(d); });
+  });
+  $("#overlay").hidden = false;
+}
+const closeOverlay = () => { $("#overlay").hidden = true; };
+
+function man(term) {
+  const g = GLOSSARY[term];
+  if (!g) { echo("man: no entry for \"" + term + "\". it goes on the review list.", true); return; }
+  const [text, see] = g;
+  const cut = text.indexOf(". ");
+  const first = cut > 0 ? text.slice(0, cut + 1) : text;
+  const rest = cut > 0 ? text.slice(cut + 2) : "";
+  const page = term.toUpperCase().replace(/ /g, "-") + "(7)";
+  const seeAlso = el("span");
+  see.forEach((w, n) => { if (n) seeAlso.append(", "); seeAlso.append(btn(w + "(7)", () => man(w))); });
+  const sections = [["NAME", [term + " - " + first]]];
+  if (rest) sections.push(["DESCRIPTION", [rest]]);
+  sections.push(["SEE ALSO", [seeAlso]]);
+  showMan(page, "vLLM glossary", sections);
+  unlock("man");
+}
+
+function help() {
+  showMan("PR-DIGEST(1)", "user commands", [
+    ["NAME", ["pr-digest - read new vLLM changes in simple words"]],
+    ["KEYS", ["1 2 3        today, map, week",
+              "j k          next or previous card (or part on the map)",
+              "x            mark the card read",
+              "o            open the card on github",
+              ": or /       type a command (/ starts a search)",
+              "t            change the colors",
+              "?            this page",
+              "esc          close, or leave the command line"]],
+    ["COMMANDS", ["today  map  week        show a view",
+                  "man <word>              meaning of a word   (try: man kv cache)",
+                  "grep <word>             show only cards with the word",
+                  "read <n>   open <n>     act on card n",
+                  "explain <part>          one part of the map (try: explain scheduler)",
+                  "fortune                 a random word to learn",
+                  "theme mocha|latte|crt   colors",
+                  "achievements            what you unlocked",
+                  "tab                     complete a command, up/down: history"]],
+  ]);
+}
+
+function achievements() {
+  const got = store.get("ach", []);
+  const lines = Object.entries(ACH).map(([id, t]) => got.includes(id) ? "[x] " + t : "[ ] ???");
+  showMan("ACHIEVEMENTS(1)", got.length + " of " + lines.length, [["UNLOCKED", lines]]);
+}
+
+// ---------- shell ----------
+const COMMANDS = ["help", "today", "map", "week", "man", "grep", "read", "open", "explain", "fortune", "theme", "achievements", "clear", "exit"];
+
+function findArea(q) {
+  const ids = Object.keys(AREAS);
+  return ids.find((k) => AREAS[k].name.toLowerCase().startsWith(q)) || ids.find((k) => AREAS[k].name.toLowerCase().includes(q));
+}
+
+function run(line) {
+  const parts = line.trim().split(/\s+/);
+  const cmd = (parts.shift() || "").toLowerCase();
+  const arg = parts.join(" ").toLowerCase();
+  const n = parseInt(arg, 10) - 1;
+  if (!cmd) return;
+  if (["today", "map", "week"].includes(cmd)) { go(cmd); echo(""); return; }
+  if (["1", "2", "3"].includes(cmd)) { go(["today", "map", "week"][+cmd - 1]); return; }
+  switch (cmd) {
+    case "help": case "?": help(); break;
+    case "man": arg ? man(arg) : echo("usage: man <word>   (try: man kv cache)"); break;
+    case "grep":
+      state.filter = arg;
+      renderToday();
+      go("today");
+      echo(arg ? "grep: " + CARDS.filter(match).length + " cards match \"" + arg + "\"" : "grep: filter cleared");
+      break;
+    case "read": toggleRead(n); break;
+    case "open": openCard(n); break;
+    case "explain": {
+      const id = findArea(arg);
+      if (!id) { echo("explain: no part named \"" + arg + "\". try: explain scheduler", true); break; }
+      go("map");
+      explain(id);
+      echo("");
+      break;
+    }
+    case "fortune": { const w = Object.keys(GLOSSARY); man(w[Math.floor(Math.random() * w.length)]); break; }
+    case "theme": THEMES.includes(arg) ? setTheme(arg) : cycleTheme(); break;
+    case "achievements": achievements(); break;
+    case "clear": state.filter = ""; renderToday(); echo(""); break;
+    case "sudo": echo("sudo: permission denied. this digest is read only.", true); unlock("sudo"); break;
+    case "exit": case "quit": echo("there is no exit. only more pull requests."); break;
+    default: echo(cmd + ": command not found. type help", true);
+  }
+}
+
+function complete(v) {
+  const m = v.match(/^(man|explain|theme)\s+(.*)$/i);
+  const pool = !m ? COMMANDS
+    : m[1] === "man" ? Object.keys(GLOSSARY)
+    : m[1] === "explain" ? Object.values(AREAS).map((a) => a.name.toLowerCase())
+    : THEMES;
+  const typed = (m ? m[2] : v).toLowerCase();
+  const hits = pool.filter((p) => p.startsWith(typed));
+  if (hits.length === 1) return (m ? m[1] + " " : "") + hits[0] + (m ? "" : " ");
+  if (hits.length > 1) echo(hits.join("   "));
+  return v;
+}
+
+function setTheme(name) {
+  document.documentElement.dataset.theme = name;
+  store.set("theme", name);
+  $("#theme-btn").textContent = "theme: " + name;
+}
+function cycleTheme() {
+  const cur = store.get("theme", "mocha");
+  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+  setTheme(next);
+  echo("theme: " + next + (next === "crt" ? "   (1983 called)" : ""));
+}
+
+function go(view) {
+  if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
+  route();
+}
+function route() {
+  const want = location.hash.slice(1);
+  state.view = ["today", "map", "week"].includes(want) ? want : "today";
+  document.querySelectorAll("#screen > section").forEach((s) => { s.hidden = s.id !== "s-" + state.view; });
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
+  updateStatus();
+}
+function updateStatus() {
+  const r = readSet().filter((i) => CARDS[i]).length;
+  $("#st-view").textContent = state.view;
+  $("#st-read").textContent = "read " + "\u25A0".repeat(r) + "\u25A1".repeat(CARDS.length - r) + " " + r + "/" + CARDS.length;
+  $("#st-streak").textContent = "streak " + state.streak + "d";
+}
+function countStreak() {
+  const key = (d) => d.toISOString().slice(0, 10);
+  const days = store.get("days", []);
+  const today = key(new Date());
+  if (!days.includes(today)) { days.push(today); store.set("days", days.slice(-60)); }
+  let n = 0;
+  const d = new Date();
+  while (days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function move(step) {
+  if (state.view === "today") {
+    const ids = CARDS.map((c, i) => i).filter((i) => match(CARDS[i]));
+    if (!ids.length) return;
+    const pos = ids.indexOf(state.sel);
+    showCard(ids[Math.max(0, Math.min(ids.length - 1, pos + step))], false);
+  } else if (state.view === "map") {
+    const ids = TREE.map((t) => t[1]).filter(Boolean);
+    explain(ids[(ids.indexOf(state.area) + step + ids.length) % ids.length]);
+  }
+}
+
+function boot() {
+  if (sessionStorage.getItem("prd.booted")) return;
+  sessionStorage.setItem("prd.booted", "1");
+  const lines = [
+    ["cmd", "pr-digest sync --repo vllm-project/vllm"],
+    ["", "  fetching changes since 21 dec ........ 36 found"],
+    ["", "  sorting into your lanes .............. 5 yours, 31 other"],
+    ["ok", "  checking summaries (STE rules) ....... ok"],
+    ["", "  loading glossary ..................... " + Object.keys(GLOSSARY).length + " words"],
+    ["ok", "ready. press ? for keys, or type help at the prompt."],
+  ];
+  const box = el("div", "boot");
+  $(".term").append(box);
+  let i = 0;
+  let timer;
+  const finish = () => {
+    clearTimeout(timer);
+    removeEventListener("keydown", finish, true);
+    box.remove();
+  };
+  const step = () => {
+    if (i >= lines.length) { timer = setTimeout(finish, 600); return; }
+    const [cls, text] = lines[i++];
+    box.append(el("div", cls, text));
+    timer = setTimeout(step, 230);
+  };
+  box.addEventListener("click", finish);
+  addEventListener("keydown", finish, true);
+  step();
+}
+
+// ---------- wire up ----------
+const input = $("#cmd");
+$("#prompt").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const v = input.value;
+  input.value = "";
+  if (v.trim()) state.history.push(v);
+  state.hpos = state.history.length;
+  run(v);
+});
+input.addEventListener("keydown", (ev) => {
+  if (ev.key === "Tab") { ev.preventDefault(); input.value = complete(input.value); }
+  else if (ev.key === "ArrowUp") { ev.preventDefault(); if (state.hpos > 0) input.value = state.history[--state.hpos]; }
+  else if (ev.key === "ArrowDown") { ev.preventDefault(); state.hpos = Math.min(state.history.length, state.hpos + 1); input.value = state.history[state.hpos] || ""; }
+});
+input.addEventListener("focus", () => { $("#mode").textContent = "COMMAND"; $("#mode").classList.add("typing"); });
+input.addEventListener("blur", () => { $("#mode").textContent = "NORMAL"; $("#mode").classList.remove("typing"); });
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") { closeOverlay(); input.blur(); return; }
+  if (ev.target === input || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (!$("#overlay").hidden) { if (ev.key === "q") closeOverlay(); return; }
+  const k = ev.key;
+  if (k === "1") go("today");
+  else if (k === "2") go("map");
+  else if (k === "3") go("week");
+  else if (k === "j") move(1);
+  else if (k === "k") move(-1);
+  else if (k === "x" && state.view === "today") toggleRead(state.sel);
+  else if (k === "o" && state.view === "today") openCard(state.sel);
+  else if (k === ":") { ev.preventDefault(); input.focus(); }
+  else if (k === "/") { ev.preventDefault(); input.value = "grep "; input.focus(); }
+  else if (k === "?") help();
+  else if (k === "t") cycleTheme();
+});
+$("#overlay").addEventListener("click", (ev) => { if (ev.target.id === "overlay") closeOverlay(); });
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
+$("#theme-btn").addEventListener("click", cycleTheme);
+window.addEventListener("hashchange", route);
+
+setTheme(store.get("theme", "mocha"));
+state.streak = countStreak();
+state.sel = CARDS.findIndex((c, i) => !readSet().includes(i));
+if (state.sel < 0) state.sel = 0;
+renderToday();
+renderMap();
+renderWeek();
+route();
+echo("tip: press ? for keys. try typing: man kv cache");
+boot();
+</script>
+</body>
+</html>

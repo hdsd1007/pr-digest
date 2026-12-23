@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.*
+
+# python
+__pycache__/
+*.pyc
+
+# local GitHub cache (regenerable)
+cache/
+
+# built site (made by digest.py build)
+_site/
+
+# readable data stays local; the repo stores only vault/ (locked)
+data/

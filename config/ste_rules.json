@@ -1,0 +1,21 @@
+{
+  "max_words": 25,
+  "title_max_words": 10,
+  "banned": {
+    "utilize": "use",
+    "leverage": "use",
+    "facilitate": "help",
+    "robust": "strong",
+    "seamless": "smooth",
+    "delve": "look",
+    "comprehensive": "full",
+    "streamline": "simplify",
+    "paradigm": "model",
+    "myriad": "many",
+    "plethora": "many",
+    "holistic": "full",
+    "crucial": "important",
+    "pivotal": "important",
+    "showcase": "show"
+  }
+}

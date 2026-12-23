@@ -1,0 +1,134 @@
+{
+  "llm": {
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "key_env": "GEMINI_API_KEY",
+    "models": {
+      "daily": "gemini-3.5-flash-lite",
+      "weekly": "gemini-3.8-flash",
+      "backup": "gemma-4-31b-it"
+    },
+    "max_calls_per_run": 60,
+    "seconds_between_calls": {
+      "gemini-3.5-flash-lite": 5,
+      "gemini-3.8-flash": 13,
+      "gemma-4-31b-it": 30
+    }
+  },
+  "repos": {
+    "vllm": {
+      "repo": "vllm-project/vllm",
+      "areas": "config/areas/vllm.json",
+      "lanes": {
+        "kv": "scheduler + kv cache",
+        "kern": "kernels + attention",
+        "spec": "speculative decoding",
+        "dist": "distributed + serving"
+      },
+      "picks": {
+        "per_day": 5,
+        "max_per_lane": 2,
+        "backfill_days": 7,
+        "tag_points": {
+          "perf": 3,
+          "performance": 3,
+          "feature": 3,
+          "rfc": 3,
+          "core": 2,
+          "kernel": 2,
+          "spec decode": 2,
+          "v1": 1,
+          "bugfix": 1,
+          "bug": 1,
+          "refactor": 0,
+          "misc": -1,
+          "chore": -2,
+          "test": -2,
+          "tests": -2
+        }
+      },
+      "keep_days": 30,
+      "lane_keywords": {
+        "kv": [
+          "kv cache",
+          "scheduler",
+          "prefix",
+          "offload",
+          "block",
+          "preempt"
+        ],
+        "kern": [
+          "kernel",
+          "attention",
+          "cuda",
+          "triton",
+          "quant",
+          "moe",
+          "fp8",
+          "fp4",
+          "gemm",
+          "rocm"
+        ],
+        "spec": [
+          "spec",
+          "eagle",
+          "draft",
+          "mtp",
+          "speculative"
+        ],
+        "dist": [
+          "distributed",
+          "parallel",
+          "api",
+          "frontend",
+          "server",
+          "rust",
+          "grpc",
+          "connector",
+          "disagg"
+        ]
+      },
+      "skip_authors": [
+        "dependabot[bot]",
+        "pre-commit-ci[bot]",
+        "github-actions[bot]"
+      ],
+      "skip_tags": [
+        "ci/build",
+        "ci",
+        "ci failure",
+        "doc",
+        "docs"
+      ],
+      "lane_tags": {
+        "spec decode": "spec",
+        "speculative decoding": "spec",
+        "kv offload": "kv_offload",
+        "rust frontend": "rust"
+      },
+      "tag_areas": {
+        "spec decode": "spec",
+        "speculative decoding": "spec",
+        "kernel": "kernels",
+        "attention": "attn",
+        "frontend": "api",
+        "core": "engine",
+        "scheduler": "sched",
+        "kv connector": "dist",
+        "p/d": "dist",
+        "distributed": "dist",
+        "model": "models",
+        "new model": "models",
+        "quantization": "quant",
+        "lora": "lora",
+        "doc": "docs",
+        "docs": "docs",
+        "ci/build": "build",
+        "ci": "build"
+      }
+    }
+  },
+  "site": {
+    "salt": "T3JqibKhxGICqbJr9q9i1g==",
+    "show_days": 30
+  }
+}
